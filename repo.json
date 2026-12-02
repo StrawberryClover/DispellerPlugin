@@ -3,7 +3,7 @@
     "Author": "Lovasz-Akos (fork by StrawberryClover)",
     "Name": "Dispeller",
     "InternalName": "Dispeller",
-    "AssemblyVersion": "1.5.2.1",
+    "AssemblyVersion": "1.5.2.2",
     "Description": "A plugin to help you manage your Glamour Dresser by identifying items that share the same visual models or can be stored in the armoire. This fork also adds a note to item tooltips saying whether the model is already in your dresser or armoire.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/StrawberryClover/DispellerPlugin",
