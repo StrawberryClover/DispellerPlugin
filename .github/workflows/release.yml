@@ -57,8 +57,11 @@ jobs:
             exit 1
           fi
 
+      # Fork change: the version comes from the tag (v1.5.3.1 builds as 1.5.3.1) instead of from <Version>
+      # in Dispeller.csproj. That keeps the csproj identical to upstream, so merging an upstream version
+      # bump never conflicts, and lets the fork add a fourth number for its own releases.
       - name: Build
-        run: DALAMUD_HOME="$RUNNER_TEMP/dalamud" dotnet build -c Release
+        run: DALAMUD_HOME="$RUNNER_TEMP/dalamud" dotnet build -c Release -p:Version="${GITHUB_REF_NAME#v}"
 
       # net10.0-windows cross-compiles on Linux, so the artifact built here is
       # the same one a Windows build produces.

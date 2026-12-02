@@ -1,0 +1,122 @@
+name: Sync upstream
+
+# Merges new commits from the upstream repo into this fork's default branch, then pushes a tag so
+# release.yml builds and publishes it. Runs once a day, and can be run by hand from the Actions tab.
+#
+# Needs a repository secret named SYNC_TOKEN: a personal access token for this repo with
+# Contents (read and write) and Workflows (read and write). The built-in GITHUB_TOKEN can't be used because:
+#   - it can't push changes to files under .github/workflows, which upstream sometimes changes
+#     (an API level bump, for example), and
+#   - a tag pushed with it doesn't start other workflows, so release.yml would never run.
+#
+# If the merge conflicts, or the build fails, the run fails and GitHub emails you. Nothing is pushed on a conflict.
+
+on:
+  schedule:
+    - cron: '23 11 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN }}
+
+      - name: Merge upstream and tag a release
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          UPSTREAM_REPO: Lovasz-Akos/DispellerPlugin
+          UPSTREAM_BRANCH: master
+          # Files this fork owns. Upstream's version of these is never taken: the README describes this
+          # fork, and repo.json is rewritten by release.yml on every release.
+          FORK_OWNED_FILES: README.md repo.json
+        run: |
+          set -euo pipefail
+
+          if [ "$GITHUB_REPOSITORY" = "$UPSTREAM_REPO" ]; then
+            echo "This is the upstream repo itself, nothing to sync."
+            exit 0
+          fi
+
+          if [ -z "$SYNC_TOKEN" ]; then
+            echo "::error::The SYNC_TOKEN secret is not set. See the comment at the top of this workflow."
+            exit 1
+          fi
+
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # --no-tags: upstream's own tags (v1.5.3 and so on) must not end up in this repo.
+          upstream_url="https://github.com/${UPSTREAM_REPO}.git"
+          git remote add upstream "$upstream_url" 2>/dev/null || git remote set-url upstream "$upstream_url"
+          git fetch --no-tags upstream "$UPSTREAM_BRANCH"
+
+          behind=$(git rev-list --count "HEAD..upstream/${UPSTREAM_BRANCH}")
+          if [ "$behind" = "0" ]; then
+            echo "Already up to date with upstream."
+            exit 0
+          fi
+          echo "Upstream is $behind commit(s) ahead."
+
+          # Merge without committing so fork-owned files can be put back before anything is recorded.
+          git merge --no-commit --no-ff "upstream/${UPSTREAM_BRANCH}" || echo "Merge stopped with conflicts, checking whether they are in fork-owned files only."
+
+          for f in $FORK_OWNED_FILES; do
+            if git cat-file -e "HEAD:$f" 2>/dev/null; then
+              git checkout HEAD -- "$f"
+            fi
+          done
+
+          conflicts=$(git diff --name-only --diff-filter=U)
+          if [ -n "$conflicts" ]; then
+            echo "::error::Merge conflicts in: $(echo $conflicts | tr '\n' ' ')"
+            echo "Resolve these by hand: merge upstream/${UPSTREAM_BRANCH} locally, fix the files, push."
+            git merge --abort
+            exit 1
+          fi
+
+          # Nothing but fork-owned files changed upstream: record the merge so it isn't retried, skip the release.
+          release=true
+          if git diff --cached --quiet; then
+            release=false
+          fi
+
+          git commit --no-edit --allow-empty -m "Merge upstream/${UPSTREAM_BRANCH} ($(git rev-parse --short "upstream/${UPSTREAM_BRANCH}"))"
+          git push origin "HEAD:${DEFAULT_BRANCH}"
+
+          if [ "$release" = "false" ]; then
+            echo "Only fork-owned files changed upstream. Merged, but no release needed."
+            exit 0
+          fi
+
+          # Fork release version = upstream's version plus a fourth number: upstream 1.5.3 -> v1.5.3.1, v1.5.3.2, ...
+          base=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Dispeller.csproj | head -n1)
+          if [ -z "$base" ]; then
+            echo "::error::Could not read <Version> from Dispeller.csproj. The merge was pushed, but no release was tagged."
+            exit 1
+          fi
+          IFS=. read -r a b c d <<< "$base"
+          if [ -n "${d:-}" ] && [ "$d" != "0" ]; then
+            echo "::error::Upstream version $base already has four parts, so a fork revision can't be added. Tag a release by hand."
+            exit 1
+          fi
+          prefix="${a:-0}.${b:-0}.${c:-0}"
+
+          last=$(git tag -l "v${prefix}.*" | sed "s/^v${prefix}\.//" | { grep -E '^[0-9]+$' || true; } | sort -n | tail -n1)
+          tag="v${prefix}.$(( ${last:-0} + 1 ))"
+
+          git tag -a "$tag" -m "Fork release based on upstream $base"
+          git push origin "$tag"
+          echo "Pushed $tag. release.yml will build and publish it."
