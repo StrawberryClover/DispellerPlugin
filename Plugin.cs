@@ -18,12 +18,15 @@ namespace Dispeller
         [PluginService] internal static IPlayerState PlayerState { get; private set; } = null!;
         [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
         [PluginService] internal static IFramework Framework { get; private set; } = null!;
+        [PluginService] internal static IGameInteropProvider GameInteropProvider { get; private set; } = null!;
         [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
         private const string CommandName = "/dispeller";
 
         public Configuration Configuration { get; init; }
         public DresserScanner DresserScanner { get; init; }
+        public OwnedModelService OwnedModels { get; init; }
+        public OwnedModelTooltip OwnedModelTooltip { get; init; }
 
         public readonly WindowSystem WindowSystem = new("Dispeller");
         public MainWindow MainWindow { get; init; }
@@ -36,6 +39,8 @@ namespace Dispeller
             SheetWarmup.Start();
 
             this.DresserScanner = new DresserScanner();
+            this.OwnedModels = new OwnedModelService(this.Configuration);
+            this.OwnedModelTooltip = new OwnedModelTooltip(this);
 
             this.MainWindow = new MainWindow(this);
             this.ConfigWindow = new ConfigWindow(this);
@@ -68,6 +73,8 @@ namespace Dispeller
             this.MainWindow.Dispose();
             this.ConfigWindow.Dispose();
             this.DresserScanner.Dispose();
+            this.OwnedModelTooltip.Dispose();
+            this.OwnedModels.Dispose();
 
             _ = CommandManager.RemoveHandler(CommandName);
         }

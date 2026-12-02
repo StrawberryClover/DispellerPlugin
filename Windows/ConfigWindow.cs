@@ -15,7 +15,7 @@ namespace Dispeller.Windows
             this.SizeConstraints = new WindowSizeConstraints
             {
                 MinimumSize = new Vector2(320, 160),
-                MaximumSize = new Vector2(600, 400)
+                MaximumSize = new Vector2(600, 520)
             };
 
             this.plugin = plugin;
@@ -89,11 +89,69 @@ namespace Dispeller.Windows
                     "Turn it off to require the variant to match too, which finds far fewer duplicates.");
             }
 
+            ImGui.Spacing();
+            ImGui.Separator();
+            ImGui.Spacing();
+
+            ImGui.TextUnformatted("Item tooltip");
+            ImGui.Separator();
+            ImGui.Spacing();
+
+            bool tooltipChanged = false;
+
+            bool showTooltip = config.ShowOwnedModelTooltip;
+            if (ImGui.Checkbox("Show a model note on item tooltips", ref showTooltip))
+            {
+                config.ShowOwnedModelTooltip = showTooltip;
+                tooltipChanged = true;
+            }
+
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.SetTooltip(
+                    "Adds a line to gear and weapon tooltips saying whether the model is already\n" +
+                    "in your Glamour Dresser or Armoire.\n" +
+                    "Uses the same recolor setting as above.\n" +
+                    "Dresser and Armoire contents are saved per character each time you open them,\n" +
+                    "and that saved copy is used until you open them again. It can be out of date\n" +
+                    "if you changed them while the plugin was not running.");
+            }
+
+            bool includeInventory = config.OwnedModelIncludeInventory;
+            if (ImGui.Checkbox("Also mention similar items in inventory, armoury or equipped", ref includeInventory))
+            {
+                config.OwnedModelIncludeInventory = includeInventory;
+                tooltipChanged = true;
+            }
+
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.SetTooltip(
+                    "These are never counted as 'already stored', since they are not in the dresser or Armoire.\n" +
+                    "They are only listed as an extra line for reference.");
+            }
+
+            bool includeArmoire = config.OwnedModelIncludeArmoire;
+            if (ImGui.Checkbox("Count items stored in the Armoire", ref includeArmoire))
+            {
+                config.OwnedModelIncludeArmoire = includeArmoire;
+                tooltipChanged = true;
+            }
+
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.SetTooltip("The game only loads the Armoire after you open it. Until you have opened it once, nothing from it is counted.");
+            }
+
             if (changed)
             {
                 config.Save();
 
                 this.plugin.MainWindow.RefreshResults();
+            }
+            else if (tooltipChanged)
+            {
+                config.Save();
             }
         }
     }

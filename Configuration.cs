@@ -13,6 +13,10 @@ namespace Dispeller
 
         public bool CountRecolorsAsDuplicates { get; set; } = true;
 
+        public bool ShowOwnedModelTooltip { get; set; } = true;
+        public bool OwnedModelIncludeInventory { get; set; } = true;
+        public bool OwnedModelIncludeArmoire { get; set; } = true;
+
         public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
     }
 }
