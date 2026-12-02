@@ -1,12 +1,12 @@
 [
   {
-    "Author": "Lovasz-Akos",
+    "Author": "Lovasz-Akos (fork by StrawberryClover)",
     "Name": "Dispeller",
     "InternalName": "Dispeller",
-    "AssemblyVersion": "1.5.2.0",
-    "Description": "A plugin to help you manage your Glamour Dresser by identifying items that share the same visual models or can be stored in the armoire.",
+    "AssemblyVersion": "1.5.2.1",
+    "Description": "A plugin to help you manage your Glamour Dresser by identifying items that share the same visual models or can be stored in the armoire. This fork also adds a note to item tooltips saying whether the model is already in your dresser or armoire.",
     "ApplicableVersion": "any",
-    "RepoUrl": "https://github.com/Lovasz-Akos/DispellerPlugin",
+    "RepoUrl": "https://github.com/StrawberryClover/DispellerPlugin",
     "Tags": [
       "glamour",
       "dresser",
@@ -20,12 +20,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "IconUrl": "https://raw.githubusercontent.com/Lovasz-Akos/DispellerPlugin/master/images/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/StrawberryClover/DispellerPlugin/master/images/icon.png",
     "Punchline": "Easily clean out your Glamour Dresser.",
     "AcceptsFeedback": false,
-    "DownloadLinkInstall": "https://github.com/Lovasz-Akos/DispellerPlugin/releases/latest/download/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/Lovasz-Akos/DispellerPlugin/releases/latest/download/latest.zip",
-    "DownloadLinkTesting": "https://github.com/Lovasz-Akos/DispellerPlugin/releases/latest/download/latest.zip",
-    "LastUpdate": "1790784113"
+    "DownloadLinkInstall": "https://github.com/StrawberryClover/DispellerPlugin/releases/latest/download/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/StrawberryClover/DispellerPlugin/releases/latest/download/latest.zip",
+    "DownloadLinkTesting": "https://github.com/StrawberryClover/DispellerPlugin/releases/latest/download/latest.zip",
+    "LastUpdate": "1796189413"
   }
 ]
