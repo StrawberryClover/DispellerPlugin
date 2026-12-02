@@ -1,0 +1,11 @@
+<Project>
+  <!--
+    Fork only. DalamudPackager copies the assembly name into the manifest as InternalName, and names the
+    built manifest, zip folder and source manifest (DispellerPlugin.json) after it. Dalamud ignores any
+    custom-repo plugin whose InternalName matches one in the official repo, so this fork can't be "Dispeller".
+    Set here rather than in Dispeller.csproj so the csproj stays identical to upstream's.
+  -->
+  <PropertyGroup>
+    <AssemblyName>DispellerPlugin</AssemblyName>
+  </PropertyGroup>
+</Project>
