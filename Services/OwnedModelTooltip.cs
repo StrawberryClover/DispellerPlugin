@@ -38,7 +38,11 @@ namespace Dispeller.Services
         private const ushort StoredColor = 26;
         private const ushort DimColor = 3;
 
+        // Pale yellow on the dark UI theme (#FFF8B0), dark olive on the light theme, so it stays readable on both.
+        private const ushort RecolorColor = 24;
+
         private const int MaxListedItems = 3;
+        private const int MaxListedOutfits = 3;
 
         // Every note starts with this word, which doubles as the check that stops us appending twice
         // when the game regenerates the same tooltip.
@@ -122,7 +126,7 @@ namespace Dispeller.Services
                 return;
             }
 
-            List<(string Text, ushort Color)> lines = BuildLines(result, this.plugin.Configuration.OwnedModelIncludeInventory);
+            List<(string Text, ushort Color)> lines = BuildLines(result, this.plugin.Configuration.OwnedModelIncludeInventory, this.plugin.Configuration.ShowOutfitInfo);
             if (lines.Count == 0)
             {
                 return;
@@ -226,7 +230,7 @@ namespace Dispeller.Services
             return true;
         }
 
-        private static List<(string Text, ushort Color)> BuildLines(OwnedModelResult result, bool mentionCarried)
+        private static List<(string Text, ushort Color)> BuildLines(OwnedModelResult result, bool mentionCarried, bool showOutfits)
         {
             List<(string Text, ushort Color)> lines = [];
 
@@ -234,31 +238,49 @@ namespace Dispeller.Services
             {
                 case OwnedModelStatus.Stored:
                 {
-                    OwnerSource places = result.SelfStored;
-                    foreach ((string _, OwnerSource source) in result.StoredOthers)
+                    var exactOthers = result.StoredOthers.Where(entry => !entry.Recolor).ToList();
+                    var recolors = result.StoredOthers.Where(entry => entry.Recolor).ToList();
+
+                    // The header says which kind of match it is, so it can be read at a glance:
+                    // the very same item, a different item with the same model, or only a recolor.
+                    string header;
+                    ushort headerColor = StoredColor;
+                    if (result.SelfStored != OwnerSource.None)
                     {
-                        places |= source;
+                        header = $"this item is already in your {PlaceText(result.SelfStored)}";
+                    }
+                    else if (exactOthers.Count > 0)
+                    {
+                        OwnerSource places = OwnerSource.None;
+                        foreach ((string _, OwnerSource source, bool _) in exactOthers)
+                        {
+                            places |= source;
+                        }
+
+                        header = $"same model already in your {PlaceText(places)}";
+                    }
+                    else
+                    {
+                        OwnerSource places = OwnerSource.None;
+                        foreach ((string _, OwnerSource source, bool _) in recolors)
+                        {
+                            places |= source;
+                        }
+
+                        header = $"only a recolor of this model is in your {PlaceText(places)}";
+                        headerColor = RecolorColor;
                     }
 
-                    lines.Add((
-                        result.StoredOthers.Count > 0
-                            ? $"{Marker}: model already in your {PlaceText(places)}"
-                            : $"{Marker}: this item is already in your {PlaceText(places)}",
-                        StoredColor));
+                    lines.Add(($"{Marker}: {header}", headerColor));
 
-                    foreach ((string name, OwnerSource source) in result.StoredOthers.Take(MaxListedItems))
+                    foreach ((string name, OwnerSource source, bool recolor) in result.StoredOthers.Take(MaxListedItems))
                     {
-                        lines.Add(($"    {name} ({PlaceText(source)})", 0));
+                        lines.Add(($"    {name} ({PlaceText(source)}{(recolor ? ", recolor" : string.Empty)})", 0));
                     }
 
                     if (result.StoredOthers.Count > MaxListedItems)
                     {
                         lines.Add(($"    +{result.StoredOthers.Count - MaxListedItems} more", DimColor));
-                    }
-
-                    if (result.StoredOthers.Count > 0 && result.SelfStored != OwnerSource.None)
-                    {
-                        lines.Add(($"    This exact item: {PlaceText(result.SelfStored)}", DimColor));
                     }
 
                     break;
@@ -271,11 +293,33 @@ namespace Dispeller.Services
                         lines.Add(("    Armoire not loaded, so this may be wrong", DimColor));
                     }
 
+                    // With the recolor setting off, a stored recolor does not make this "already stored", but it is
+                    // still worth seeing.
+                    if (result.UncountedRecolors.Count > 0)
+                    {
+                        (string recolorName, OwnerSource recolorSource) = result.UncountedRecolors[0];
+                        string more = result.UncountedRecolors.Count > 1 ? $" +{result.UncountedRecolors.Count - 1}" : string.Empty;
+                        lines.Add(($"    A recolor is stored (not counted): {recolorName} ({PlaceText(recolorSource)}){more}", RecolorColor));
+                    }
+
                     break;
 
                 case OwnedModelStatus.DresserNotScanned:
                     lines.Add(($"{Marker}: dresser not read yet, open it once", DimColor));
                     break;
+            }
+
+            if (showOutfits && result.Outfits.Count > 0 && lines.Count > 0)
+            {
+                foreach (OutfitStatus outfit in result.Outfits.Take(MaxListedOutfits))
+                {
+                    lines.Add(OutfitLine(outfit, result.OutfitsKnown));
+                }
+
+                if (result.Outfits.Count > MaxListedOutfits)
+                {
+                    lines.Add(($"    +{result.Outfits.Count - MaxListedOutfits} more outfits", DimColor));
+                }
             }
 
             if (mentionCarried && result.CarriedOthers.Count > 0 && lines.Count > 0)
@@ -286,6 +330,28 @@ namespace Dispeller.Services
             }
 
             return lines;
+        }
+
+        private static (string Text, ushort Color) OutfitLine(OutfitStatus outfit, bool known)
+        {
+            if (!known)
+            {
+                return ($"    Outfit {outfit.Name}: dresser not read yet", DimColor);
+            }
+
+            string count = $"{outfit.StoredCount}/{outfit.TotalCount}";
+
+            if (outfit.PieceStored)
+            {
+                return ($"    Outfit {outfit.Name}: this piece is already stored ({count})", StoredColor);
+            }
+
+            if (outfit.EntryExists)
+            {
+                return ($"    Outfit {outfit.Name}: {count} stored, this piece fits in with no new slot", NewColor);
+            }
+
+            return ($"    Outfit {outfit.Name}: none stored, would take a new slot", DimColor);
         }
 
         private static string PlaceText(OwnerSource source)
