@@ -143,6 +143,20 @@ namespace Dispeller.Windows
                 ImGui.SetTooltip("The game only loads the Armoire after you open it. Until you have opened it once, nothing from it is counted.");
             }
 
+            bool showOutfits = config.ShowOutfitInfo;
+            if (ImGui.Checkbox("Show outfit glamour info on item tooltips", ref showOutfits))
+            {
+                config.ShowOutfitInfo = showOutfits;
+                tooltipChanged = true;
+            }
+
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.SetTooltip(
+                    "For gear that belongs to an outfit glamour, shows how many pieces of that outfit are already\n" +
+                    "in your dresser. A piece of an outfit you already have stored takes no extra dresser slot.");
+            }
+
             if (changed)
             {
                 config.Save();
